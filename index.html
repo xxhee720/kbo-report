@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KBO Scheduling Report</title>
+<style>
+  :root { --ink:#1d2433; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f7f5; --card:#fff;
+          --accent:#2f5d8a; --r1:#2f7d6d; --r2:#e0a106; --late:#b42318; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", "Malgun Gothic", Roboto, sans-serif;
+         color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 0; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); padding:0 28px; }
+  .tab { border:none; background:none; padding:10px 14px; font-size:14px; cursor:pointer;
+         color:var(--muted); border-bottom:2px solid transparent; }
+  .tab.on { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
+  main { padding:18px 28px 40px; }
+  .panel { display:none; } .panel.on { display:block; }
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; margin-bottom:12px; }
+  .toolbar label { font-size:12px; color:var(--muted); margin-right:6px; }
+  .seg { display:inline-flex; }
+  .seg button { border:1px solid var(--line); background:#fff; padding:6px 11px; font-size:13px; cursor:pointer; margin-left:-1px; }
+  .seg button:first-child { border-radius:6px 0 0 6px; margin-left:0; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button.on { background:var(--accent); color:#fff; border-color:var(--accent); position:relative; }
+  select { font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .cardgroup { margin-bottom:12px; }
+  .cardgroup .gl { font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:0 0 6px 2px; }
+  .cards { display:flex; flex-wrap:wrap; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:9px 14px; min-width:112px; }
+  .card .k { font-size:12px; color:var(--muted); } .card .v { font-size:19px; font-weight:600; margin-top:2px; }
+  .card .s { font-size:11px; color:var(--muted); margin-top:1px; }
+  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 320px; gap:16px; align-items:start; margin-top:6px; }
+  @media (max-width: 1100px) { .layout { grid-template-columns:1fr; } }
+  /* month index tabs, attached to the calendar like folder tabs */
+  .mtabs { display:flex; gap:3px; padding-left:10px; position:relative; z-index:1; }
+  .mtab { border:1px solid var(--line); border-bottom:none; background:#eef0f3; color:var(--muted);
+          padding:7px 14px 6px; font-size:13px; border-radius:8px 8px 0 0; cursor:pointer; margin-bottom:-1px; }
+  .mtab:hover { background:#e4e7eb; }
+  .mtab.on { background:var(--card); color:var(--ink); font-weight:600; padding-bottom:7px; }
+  .month { background:var(--card); border:1px solid var(--line); border-radius:0 8px 8px 8px; overflow:hidden; }
+  .grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
+  .dow { font-size:11px; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); background:#fafafa; }
+  .dow.sun { color:#c0262d; } .dow.sat { color:#1d4ed8; }
+  .day { min-height:124px; border-right:1px solid #eef0f2; border-bottom:1px solid #eef0f2; padding:5px 5px 6px;
+         cursor:pointer; position:relative; }
+  .day:nth-child(7n) { border-right:none; }
+  .day.out { background:#fafafa; cursor:default; }
+  .day.mon { background:#f6f7f9; }
+  .day.hol { background:#fdf1f1; }
+  .day.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+  .day:not(.out):hover { background:#f2f6fb; }
+  .num { font-size:12px; font-weight:600; display:flex; align-items:baseline; gap:5px; margin-bottom:3px; }
+  .num.sun, .num.hol { color:#c0262d; } .num.sat { color:#1d4ed8; }
+  .num .hn { font-size:9.5px; font-weight:400; color:#c0262d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mark { display:inline-block; font-size:9px; font-weight:600; border-radius:3px; padding:0 4px; margin:0 0 3px; }
+  .mark.t { background:#fde2e1; color:var(--late); } .mark.d { background:#111827; color:#fff; }
+  .mark.c { background:#e6eef7; color:var(--accent); }
+  .mark.b { background:#fef3c7; color:#92400e; }
+  .ln { display:flex; align-items:center; gap:3px; font-size:10px; line-height:1; margin:2px 0; padding:1px 2px;
+        border-radius:4px; border-left:3px solid transparent; }
+  .ln .vs { color:var(--muted); font-size:9px; }
+  .tm { padding:2px 4px; border-radius:3px; font-weight:600; white-space:nowrap; overflow:hidden;
+        text-overflow:ellipsis; max-width:48%; }
+  .ln.r2 { border-left-color:var(--r2); background:#fde9a8; box-shadow:0 0 0 1px #e0a106 inset; }
+  .day.hasnew { background:#fffaeb; }
+  .day.hasnew .num::after { content:"NEW"; font-size:8.5px; font-weight:700; color:#fff; background:var(--r2);
+                            border-radius:3px; padding:1px 4px; margin-left:auto; }
+  .day.edge { box-shadow:inset 0 -4px 0 #7c6bd6; }
+  .mark.e { background:#ece9fb; color:#4b3fa6; }
+  .day.out .mark { opacity:.9; }
+  .day.out.jump { cursor:pointer; } .day.out.jump:hover { background:#f1effc; }
+  .ln.can { opacity:.45; } .ln.can .tm { background:#d1d5db !important; color:#4b5563 !important; text-decoration:line-through; }
+  .ln .x2 { font-size:9px; background:var(--ink); color:#fff; border-radius:6px; padding:1px 3px; margin-left:auto; }
+  .ln.dim { opacity:.15; }
+  .off { font-size:10.5px; color:#9ca3af; margin-top:4px; }
+  .detail { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; position:sticky; top:12px; margin-top:34px; }
+  .detail h3 { margin:0 0 2px; font-size:16px; } .detail .hd { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .gm { border-top:1px solid var(--line); padding:9px 0; font-size:13px; }
+  .gm .tms { display:flex; align-items:center; gap:6px; font-weight:600; }
+  .gm .tm { max-width:none; font-size:12px; }
+  .gm .st { color:var(--muted); font-size:12px; margin-top:3px; }
+  .gm .tag { display:inline-block; font-size:11px; border-radius:4px; padding:1px 6px; margin-top:5px; }
+  .tag.reg { background:#f3f4f6; color:#374151; } .tag.can { background:#e5e7eb; color:#374151; }
+  .tag.rs { background:#e6eef7; color:#24496d; } .tag.r2 { background:#fbefc6; color:#7a5800; }
+  .tag.late { background:#fde2e1; color:var(--late); }
+  .gm a { color:var(--accent); cursor:pointer; text-decoration:underline; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); margin:12px 2px 0; align-items:center; }
+  .legend .sw { display:inline-block; width:22px; height:13px; border-radius:3px; margin-right:5px; vertical-align:-2px; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:16px; align-items:start; }
+  .chart { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; }
+  .chart h2 { font-size:15px; margin:0 0 2px; } .chart p { color:var(--muted); font-size:12px; margin:0 0 10px; }
+  .note { color:var(--muted); font-size:12px; margin-top:14px; }
+  .intro { font-size:13px; color:var(--muted); margin:0 0 14px; line-height:1.5; }
+  .kcard { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; flex:1 1 150px; }
+  .charts2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start; }
+  @media (max-width: 1000px) { .charts2 { grid-template-columns:1fr; } }
+  .kcard .k { font-size:12px; color:var(--muted); }
+  .kcard .row { display:flex; align-items:baseline; gap:8px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .kcard .a { font-size:14px; color:#275279; font-weight:600; } .kcard .arr { color:var(--muted); font-size:12px; }
+  .kcard .b { font-size:19px; font-weight:700; color:#b4531f; }
+  .kcard .d { font-size:12px; font-weight:600; margin-top:3px; }
+  .good { color:#1f7a4d; } .bad { color:#b42318; } .same { color:var(--muted); }
+  .chart .ctl { float:right; }
+  .chart .lg { display:flex; flex-wrap:wrap; gap:12px; font-size:11.5px; color:var(--muted); margin:2px 0 8px; }
+  .chart .lg i { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  table.cmp { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .cmp th, .cmp td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; }
+  .cmp th:first-child, .cmp td:first-child { text-align:left; }
+  .cmp thead th { font-weight:600; color:var(--muted); font-size:12px; }
+  .cmp td.best { font-weight:700; color:#1f7a4d; }
+  .cmp .grp td { background:#fafafa; font-weight:600; color:var(--muted); font-size:11.5px; text-align:left; }
+  .wide { grid-column:1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KBO Regular Season Scheduling</h1>
+  <p class="sub" id="sub"></p>
+</header>
+<nav class="tabs">
+  <button class="tab on" data-tab="season">Season schedule</button>
+  <button class="tab" data-tab="remaining">Remaining games</button>
+  <button class="tab" data-tab="stages">Stage comparison</button>
+  <button class="tab" data-tab="actual">Actual KBO comparison</button>
+</nav>
+<main>
+  <section class="panel on" id="season"></section>
+  <section class="panel" id="remaining"></section>
+  <section class="panel" id="stages">
+    <div class="charts" id="charts"></div>
+    <p class="note">Problem 1 counts the travel of the whole main schedule; Problem 2 counts only the
+      rescheduling period, from each team's last main-schedule stadium. The two scales are different.</p>
+  </section>
+  <section class="panel" id="actual"></section>
+</main>
+<script>
+const DATA = {"teams": [{"name": "LG Twins", "short": "LG", "color": "#C30452", "stadium": "Seoul Olympic Stadium"}, {"name": "Doosan Bears", "short": "Doosan", "color": "#131230", "stadium": "Seoul Olympic Stadium"}, {"name": "Kiwoom Heroes", "short": "Kiwoom", "color": "#820024", "stadium": "Gocheok Sky Dome"}, {"name": "SSG Landers", "short": "SSG", "color": "#CE0E2D", "stadium": "Incheon SSG Landers Field"}, {"name": "KT Wiz", "short": "KT", "color": "#000000", "stadium": "Suwon KT Wiz Park"}, {"name": "Hanwha Eagles", "short": "Hanwha", "color": "#FF6600", "stadium": "Daejeon Hanwha Life Ballpark"}, {"name": "Samsung Lions", "short": "Samsung", "color": "#074CA1", "stadium": "Daegu Samsung Lions Park"}, {"name": "KIA Tigers", "short": "KIA", "color": "#EA0029", "stadium": "Gwangju-Kia Champions Field"}, {"name": "NC Dinos", "short": "NC", "color": "#315288", "stadium": "Changwon NC Park"}, {"name": "Lotte Giants", "short": "Lotte", "color": "#041E42", "stadium": "Sajik Baseball Stadium"}], "first": "2027-03-20", "last": "2027-10-12", "main_first": "2027-03-20", "main_last": "2027-08-29", "rs_start": "2027-08-30", "unscheduled": 45, "main_km": 54209.1, "plan_km": {"1st round": 9357.3, "2nd round": 9674.5}, "holidays": {"2027-03-01": "Independence Movement Day", "2027-05-01": "Labor Day", "2027-05-03": "Substitute holiday (Labor Day)", "2027-05-05": "Children's Day", "2027-05-13": "Buddha's Birthday", "2027-06-06": "Memorial Day", "2027-07-17": "Constitution Day", "2027-07-19": "Substitute holiday (Constitution Day)", "2027-08-15": "Liberation Day", "2027-08-16": "Substitute holiday (Liberation Day)", "2027-09-14": "Chuseok holiday", "2027-09-15": "Chuseok", "2027-09-16": "Chuseok holiday", "2027-10-03": "National Foundation Day", "2027-10-04": "Substitute holiday (National Foundation Day)", "2027-10-09": "Hangul Day", "2027-10-11": "Substitute holiday (Hangul Day)"}, "marks": {"2027-07-02": "All-Star break", "2027-07-03": "All-Star break", "2027-07-04": "All-Star break", "2027-07-05": "All-Star break", "2027-07-06": "All-Star break", "2027-07-07": "All-Star break", "2027-08-21": "1st-round cutoff", "2027-09-30": "Target end", "2027-10-12": "Final deadline"}, "target": "2027-09-30", "season": [2027], "regular": [{"date": "2027-03-20", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-03-20", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-03-20", "home": "LG Twins", "away": "Lotte Giants"}, {"date": "2027-03-20", "home": "NC Dinos", "away": "Doosan Bears"}, {"date": "2027-03-20", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-03-21", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-03-21", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-03-21", "home": "LG Twins", "away": "Lotte Giants"}, {"date": "2027-03-21", "home": "NC Dinos", "away": "Doosan Bears"}, {"date": "2027-03-21", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-03-23", "home": "Doosan Bears", "away": "KIA Tigers"}, {"date": "2027-03-23", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-23", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-03-23", "home": "SSG Landers", "away": "Lotte Giants"}, {"date": "2027-03-23", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-03-24", "home": "Doosan Bears", "away": "KIA Tigers"}, {"date": "2027-03-24", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-24", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-03-24", "home": "SSG Landers", "away": "Lotte Giants"}, {"date": "2027-03-24", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-03-25", "home": "Doosan Bears", "away": "KIA Tigers"}, {"date": "2027-03-25", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-25", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-03-25", "home": "SSG Landers", "away": "Lotte Giants"}, {"date": "2027-03-25", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-03-26", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-26", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-03-26", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-03-26", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-03-27", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-27", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-03-27", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-03-27", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-03-27", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-03-28", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-03-28", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-03-28", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-03-28", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-03-28", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-03-30", "home": "Doosan Bears", "away": "SSG Landers"}, {"date": "2027-03-30", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-03-30", "home": "KT Wiz", "away": "Samsung Lions"}, {"date": "2027-03-30", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-03-30", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-03-31", "home": "Doosan Bears", "away": "SSG Landers"}, {"date": "2027-03-31", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-03-31", "home": "KT Wiz", "away": "Samsung Lions"}, {"date": "2027-03-31", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-03-31", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-04-01", "home": "Doosan Bears", "away": "SSG Landers"}, {"date": "2027-04-01", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-04-01", "home": "KT Wiz", "away": "Samsung Lions"}, {"date": "2027-04-01", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-04-01", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-04-02", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-04-02", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-04-02", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-04-02", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-04-03", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-04-03", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-04-03", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-04-03", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-04-03", "home": "Samsung Lions", "away": "Hanwha Eagles"}, {"date": "2027-04-04", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-04-04", "home": "KIA Tigers", "away": "LG Twins"}, {"date": "2027-04-04", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-04-04", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-04-04", "home": "Samsung Lions", "away": "Hanwha Eagles"}, {"date": "2027-04-06", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-04-06", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-04-06", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-04-06", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-04-06", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-04-07", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-04-07", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-04-07", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-04-07", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-04-08", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-04-08", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-04-08", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-04-08", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-04-09", "home": "Doosan Bears", "away": "KIA Tigers"}, {"date": "2027-04-09", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-04-09", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-04-09", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-04-09", "home": "Samsung Lions", "away": "Lotte Giants"}, {"date": "2027-04-10", "home": "Doosan Bears", "away": "KIA Tigers"}, {"date": "2027-04-10", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-04-10", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-04-10", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-04-10", "home": "Samsung Lions", "away": "Lotte Giants"}, {"date": "2027-04-11", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-04-11", "home": "KT Wiz", "away": "LG Twins"}, {"date": "2027-04-11", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-04-11", "home": "Samsung Lions", "away": "Lotte Giants"}, {"date": "2027-04-13", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-04-13", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-13", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-04-13", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-04-13", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-04-14", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-04-14", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-14", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-04-14", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-04-14", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-04-15", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-04-15", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-15", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-04-15", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-04-15", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-04-16", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-04-16", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-04-16", "home": "LG Twins", "away": "Hanwha Eagles"}, {"date": "2027-04-16", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-04-16", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-04-17", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-04-17", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-04-17", "home": "LG Twins", "away": "Hanwha Eagles"}, {"date": "2027-04-17", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-04-17", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-04-18", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-04-18", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-04-18", "home": "LG Twins", "away": "Hanwha Eagles"}, {"date": "2027-04-18", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-04-18", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-04-20", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-04-20", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-04-20", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-20", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-04-20", "home": "Samsung Lions", "away": "SSG Landers"}, {"date": "2027-04-21", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-04-21", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-04-21", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-21", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-04-22", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-04-22", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-04-22", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-22", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-04-22", "home": "Samsung Lions", "away": "SSG Landers"}, {"date": "2027-04-23", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-23", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-04-23", "home": "LG Twins", "away": "Doosan Bears"}, {"date": "2027-04-23", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-04-23", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-04-24", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-24", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-04-24", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-04-24", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-04-25", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-04-25", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-04-25", "home": "LG Twins", "away": "Doosan Bears"}, {"date": "2027-04-25", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-04-25", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-04-27", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-04-27", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-27", "home": "Lotte Giants", "away": "Hanwha Eagles"}, {"date": "2027-04-27", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-04-27", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-04-28", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-04-28", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-28", "home": "Lotte Giants", "away": "Hanwha Eagles"}, {"date": "2027-04-28", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-04-29", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-04-29", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-04-29", "home": "Lotte Giants", "away": "Hanwha Eagles"}, {"date": "2027-04-29", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-04-29", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-04-30", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-04-30", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-04-30", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-04-30", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-04-30", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-01", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-05-01", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-05-01", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-05-01", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-02", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-05-02", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-05-02", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-05-02", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-05-02", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-04", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-05-04", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-05-04", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-05-04", "home": "NC Dinos", "away": "KIA Tigers"}, {"date": "2027-05-04", "home": "Samsung Lions", "away": "SSG Landers"}, {"date": "2027-05-05", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-05-05", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-05-05", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-05-05", "home": "Samsung Lions", "away": "SSG Landers"}, {"date": "2027-05-06", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-05-06", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-05-06", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-05-06", "home": "NC Dinos", "away": "KIA Tigers"}, {"date": "2027-05-06", "home": "Samsung Lions", "away": "SSG Landers"}, {"date": "2027-05-07", "home": "Hanwha Eagles", "away": "Kiwoom Heroes"}, {"date": "2027-05-07", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-07", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-05-07", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-07", "home": "Samsung Lions", "away": "NC Dinos"}, {"date": "2027-05-08", "home": "Hanwha Eagles", "away": "Kiwoom Heroes"}, {"date": "2027-05-08", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-08", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-05-08", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-08", "home": "Samsung Lions", "away": "NC Dinos"}, {"date": "2027-05-09", "home": "Hanwha Eagles", "away": "Kiwoom Heroes"}, {"date": "2027-05-09", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-09", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-05-09", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-05-09", "home": "Samsung Lions", "away": "NC Dinos"}, {"date": "2027-05-11", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-05-11", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-05-11", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-05-11", "home": "Kiwoom Heroes", "away": "LG Twins"}, {"date": "2027-05-11", "home": "NC Dinos", "away": "Samsung Lions"}, {"date": "2027-05-12", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-05-12", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-05-12", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-05-12", "home": "Kiwoom Heroes", "away": "LG Twins"}, {"date": "2027-05-12", "home": "NC Dinos", "away": "Samsung Lions"}, {"date": "2027-05-13", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-05-13", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-05-13", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-05-13", "home": "Kiwoom Heroes", "away": "LG Twins"}, {"date": "2027-05-14", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-05-14", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-05-14", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-05-14", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-05-14", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-05-15", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-05-15", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-05-15", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-05-15", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-05-15", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-05-16", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-05-16", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-05-16", "home": "NC Dinos", "away": "KT Wiz"}, {"date": "2027-05-16", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-05-16", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-05-18", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-18", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-05-18", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-18", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-05-19", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-05-19", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-19", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-05-19", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-19", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-05-20", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-05-20", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-20", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-05-20", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-20", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-05-21", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-21", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-05-21", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-21", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-22", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-05-22", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-22", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-05-22", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-22", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-23", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-05-23", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-05-23", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-05-23", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-05-23", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-05-25", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-05-25", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-05-25", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-05-25", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-05-25", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-05-26", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-05-26", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-05-26", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-05-26", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-05-26", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-05-27", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-05-27", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-05-27", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-05-27", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-05-27", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-05-28", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-05-28", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-05-28", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-05-28", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-05-29", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-05-29", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-05-29", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-05-30", "home": "Doosan Bears", "away": "Kiwoom Heroes"}, {"date": "2027-05-30", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-05-30", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-05-30", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-05-30", "home": "Samsung Lions", "away": "NC Dinos"}, {"date": "2027-06-01", "home": "Hanwha Eagles", "away": "KIA Tigers"}, {"date": "2027-06-01", "home": "KT Wiz", "away": "Lotte Giants"}, {"date": "2027-06-01", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-06-01", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-06-02", "home": "Hanwha Eagles", "away": "KIA Tigers"}, {"date": "2027-06-02", "home": "KT Wiz", "away": "Lotte Giants"}, {"date": "2027-06-02", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-06-02", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-06-03", "home": "Hanwha Eagles", "away": "KIA Tigers"}, {"date": "2027-06-03", "home": "KT Wiz", "away": "Lotte Giants"}, {"date": "2027-06-03", "home": "Kiwoom Heroes", "away": "Doosan Bears"}, {"date": "2027-06-03", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-06-04", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-06-04", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-06-04", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-06-04", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-06-04", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-06-05", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-06-05", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-06-05", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-06-05", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-06-05", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-06-06", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-06-06", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-06-06", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-06-06", "home": "SSG Landers", "away": "Kiwoom Heroes"}, {"date": "2027-06-06", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-06-08", "home": "Doosan Bears", "away": "Samsung Lions"}, {"date": "2027-06-08", "home": "Hanwha Eagles", "away": "KT Wiz"}, {"date": "2027-06-08", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-06-08", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-06-08", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-06-09", "home": "Doosan Bears", "away": "Samsung Lions"}, {"date": "2027-06-09", "home": "Hanwha Eagles", "away": "KT Wiz"}, {"date": "2027-06-09", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-06-09", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-06-09", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-06-10", "home": "Doosan Bears", "away": "Samsung Lions"}, {"date": "2027-06-10", "home": "Hanwha Eagles", "away": "KT Wiz"}, {"date": "2027-06-10", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-06-10", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-06-10", "home": "SSG Landers", "away": "LG Twins"}, {"date": "2027-06-11", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-11", "home": "KIA Tigers", "away": "Lotte Giants"}, {"date": "2027-06-11", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-06-11", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-06-11", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-06-12", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-12", "home": "KIA Tigers", "away": "Lotte Giants"}, {"date": "2027-06-12", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-06-12", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-06-12", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-06-13", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-13", "home": "KIA Tigers", "away": "Lotte Giants"}, {"date": "2027-06-13", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-06-13", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-06-13", "home": "Samsung Lions", "away": "Kiwoom Heroes"}, {"date": "2027-06-15", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-06-15", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-06-15", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-06-15", "home": "NC Dinos", "away": "Samsung Lions"}, {"date": "2027-06-15", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-16", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-06-16", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-06-16", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-06-16", "home": "NC Dinos", "away": "Samsung Lions"}, {"date": "2027-06-16", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-17", "home": "Doosan Bears", "away": "Hanwha Eagles"}, {"date": "2027-06-17", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-06-17", "home": "Lotte Giants", "away": "LG Twins"}, {"date": "2027-06-17", "home": "NC Dinos", "away": "Samsung Lions"}, {"date": "2027-06-17", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-18", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-06-18", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-06-18", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-06-18", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-18", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-06-19", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-06-19", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-06-19", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-06-19", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-19", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-06-20", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-06-20", "home": "Hanwha Eagles", "away": "NC Dinos"}, {"date": "2027-06-20", "home": "Kiwoom Heroes", "away": "Lotte Giants"}, {"date": "2027-06-20", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-20", "home": "Samsung Lions", "away": "LG Twins"}, {"date": "2027-06-22", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-06-22", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-06-22", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-06-22", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-06-22", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-06-23", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-06-23", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-06-23", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-06-23", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-06-23", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-06-24", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-06-24", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-06-24", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-06-24", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-06-24", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-06-25", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-25", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-06-25", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-06-25", "home": "Lotte Giants", "away": "NC Dinos"}, {"date": "2027-06-25", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-06-26", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-26", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-06-26", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-06-26", "home": "Lotte Giants", "away": "NC Dinos"}, {"date": "2027-06-26", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-06-27", "home": "Hanwha Eagles", "away": "SSG Landers"}, {"date": "2027-06-27", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-06-27", "home": "LG Twins", "away": "KIA Tigers"}, {"date": "2027-06-27", "home": "Lotte Giants", "away": "NC Dinos"}, {"date": "2027-06-27", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-06-29", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-06-29", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-06-29", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-06-29", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-06-29", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-06-30", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-06-30", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-06-30", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-06-30", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-07-01", "home": "Doosan Bears", "away": "Lotte Giants"}, {"date": "2027-07-01", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-07-01", "home": "NC Dinos", "away": "LG Twins"}, {"date": "2027-07-01", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-07-01", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-07-08", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-07-08", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-07-08", "home": "LG Twins", "away": "Lotte Giants"}, {"date": "2027-07-08", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-07-09", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-07-09", "home": "LG Twins", "away": "Lotte Giants"}, {"date": "2027-07-09", "home": "NC Dinos", "away": "Doosan Bears"}, {"date": "2027-07-09", "home": "SSG Landers", "away": "Samsung Lions"}, {"date": "2027-07-10", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-07-10", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-07-10", "home": "NC Dinos", "away": "Doosan Bears"}, {"date": "2027-07-11", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-07-11", "home": "KT Wiz", "away": "Hanwha Eagles"}, {"date": "2027-07-11", "home": "LG Twins", "away": "Lotte Giants"}, {"date": "2027-07-11", "home": "NC Dinos", "away": "Doosan Bears"}, {"date": "2027-07-13", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-07-13", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-07-14", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-07-14", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-07-14", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-07-14", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-07-14", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-07-15", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-07-15", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-07-15", "home": "Lotte Giants", "away": "KIA Tigers"}, {"date": "2027-07-15", "home": "Samsung Lions", "away": "KT Wiz"}, {"date": "2027-07-16", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-07-16", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-07-16", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-07-17", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-07-17", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-07-17", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-07-17", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-07-18", "home": "Doosan Bears", "away": "NC Dinos"}, {"date": "2027-07-18", "home": "KIA Tigers", "away": "KT Wiz"}, {"date": "2027-07-18", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-07-18", "home": "Lotte Giants", "away": "Samsung Lions"}, {"date": "2027-07-20", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-07-20", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-07-20", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-07-20", "home": "LG Twins", "away": "SSG Landers"}, {"date": "2027-07-21", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-07-21", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-07-21", "home": "LG Twins", "away": "SSG Landers"}, {"date": "2027-07-22", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-07-22", "home": "KIA Tigers", "away": "Kiwoom Heroes"}, {"date": "2027-07-22", "home": "KT Wiz", "away": "Doosan Bears"}, {"date": "2027-07-22", "home": "LG Twins", "away": "SSG Landers"}, {"date": "2027-07-23", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-07-23", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-07-23", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-07-23", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-07-24", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-07-24", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-07-24", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-07-24", "home": "SSG Landers", "away": "Hanwha Eagles"}, {"date": "2027-07-24", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-07-25", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-07-25", "home": "Kiwoom Heroes", "away": "KT Wiz"}, {"date": "2027-07-25", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-07-25", "home": "SSG Landers", "away": "Hanwha Eagles"}, {"date": "2027-07-25", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-07-27", "home": "Hanwha Eagles", "away": "Doosan Bears"}, {"date": "2027-07-27", "home": "KIA Tigers", "away": "Samsung Lions"}, {"date": "2027-07-27", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-07-28", "home": "Hanwha Eagles", "away": "Doosan Bears"}, {"date": "2027-07-28", "home": "KIA Tigers", "away": "Samsung Lions"}, {"date": "2027-07-28", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-07-28", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-07-28", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-07-29", "home": "KIA Tigers", "away": "Samsung Lions"}, {"date": "2027-07-29", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-07-29", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-07-29", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-07-30", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-07-30", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-07-30", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-07-30", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-07-30", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-07-31", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-07-31", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-07-31", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-07-31", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-07-31", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-08-01", "home": "KIA Tigers", "away": "Hanwha Eagles"}, {"date": "2027-08-01", "home": "KT Wiz", "away": "NC Dinos"}, {"date": "2027-08-01", "home": "LG Twins", "away": "Kiwoom Heroes"}, {"date": "2027-08-01", "home": "Lotte Giants", "away": "SSG Landers"}, {"date": "2027-08-01", "home": "Samsung Lions", "away": "Doosan Bears"}, {"date": "2027-08-03", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-08-03", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-08-03", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-03", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-08-03", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-08-04", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-08-04", "home": "Hanwha Eagles", "away": "LG Twins"}, {"date": "2027-08-04", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-04", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-08-04", "home": "SSG Landers", "away": "KIA Tigers"}, {"date": "2027-08-05", "home": "Doosan Bears", "away": "KT Wiz"}, {"date": "2027-08-05", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-05", "home": "NC Dinos", "away": "Lotte Giants"}, {"date": "2027-08-06", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-08-06", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-08-06", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-08-06", "home": "Lotte Giants", "away": "Doosan Bears"}, {"date": "2027-08-06", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-08-07", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-08-07", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-08-07", "home": "Lotte Giants", "away": "Doosan Bears"}, {"date": "2027-08-07", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-08-08", "home": "KT Wiz", "away": "KIA Tigers"}, {"date": "2027-08-08", "home": "Kiwoom Heroes", "away": "SSG Landers"}, {"date": "2027-08-08", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-08-08", "home": "Lotte Giants", "away": "Doosan Bears"}, {"date": "2027-08-08", "home": "NC Dinos", "away": "Hanwha Eagles"}, {"date": "2027-08-10", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-08-10", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-08-10", "home": "Lotte Giants", "away": "Kiwoom Heroes"}, {"date": "2027-08-10", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-08-10", "home": "Samsung Lions", "away": "Hanwha Eagles"}, {"date": "2027-08-11", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-08-11", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-08-11", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-08-11", "home": "Samsung Lions", "away": "Hanwha Eagles"}, {"date": "2027-08-12", "home": "KIA Tigers", "away": "NC Dinos"}, {"date": "2027-08-12", "home": "LG Twins", "away": "KT Wiz"}, {"date": "2027-08-12", "home": "SSG Landers", "away": "Doosan Bears"}, {"date": "2027-08-12", "home": "Samsung Lions", "away": "Hanwha Eagles"}, {"date": "2027-08-13", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-08-13", "home": "KIA Tigers", "away": "Lotte Giants"}, {"date": "2027-08-13", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-08-13", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-08-14", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-08-14", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-08-14", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-08-14", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-08-15", "home": "Hanwha Eagles", "away": "Samsung Lions"}, {"date": "2027-08-15", "home": "KIA Tigers", "away": "Lotte Giants"}, {"date": "2027-08-15", "home": "KT Wiz", "away": "SSG Landers"}, {"date": "2027-08-15", "home": "NC Dinos", "away": "Kiwoom Heroes"}, {"date": "2027-08-17", "home": "Hanwha Eagles", "away": "Doosan Bears"}, {"date": "2027-08-17", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-08-17", "home": "LG Twins", "away": "SSG Landers"}, {"date": "2027-08-17", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-17", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-08-18", "home": "Hanwha Eagles", "away": "Doosan Bears"}, {"date": "2027-08-18", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-08-18", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-18", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-08-19", "home": "Hanwha Eagles", "away": "Doosan Bears"}, {"date": "2027-08-19", "home": "Kiwoom Heroes", "away": "NC Dinos"}, {"date": "2027-08-19", "home": "LG Twins", "away": "SSG Landers"}, {"date": "2027-08-19", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-19", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-08-20", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-08-20", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-08-20", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-20", "home": "SSG Landers", "away": "NC Dinos"}, {"date": "2027-08-21", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-08-21", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-08-21", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-21", "home": "SSG Landers", "away": "NC Dinos"}, {"date": "2027-08-21", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-08-22", "home": "Doosan Bears", "away": "LG Twins"}, {"date": "2027-08-22", "home": "Kiwoom Heroes", "away": "Hanwha Eagles"}, {"date": "2027-08-22", "home": "Lotte Giants", "away": "KT Wiz"}, {"date": "2027-08-22", "home": "SSG Landers", "away": "NC Dinos"}, {"date": "2027-08-22", "home": "Samsung Lions", "away": "KIA Tigers"}, {"date": "2027-08-24", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-08-24", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-24", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-08-24", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-08-24", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-08-25", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-08-25", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-25", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-08-25", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-08-25", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-08-26", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-26", "home": "KT Wiz", "away": "Kiwoom Heroes"}, {"date": "2027-08-26", "home": "LG Twins", "away": "Samsung Lions"}, {"date": "2027-08-26", "home": "NC Dinos", "away": "SSG Landers"}, {"date": "2027-08-27", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-08-27", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-27", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-27", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-08-28", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-08-28", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-28", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-28", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-08-28", "home": "SSG Landers", "away": "KT Wiz"}, {"date": "2027-08-29", "home": "Hanwha Eagles", "away": "Lotte Giants"}, {"date": "2027-08-29", "home": "KIA Tigers", "away": "Doosan Bears"}, {"date": "2027-08-29", "home": "Kiwoom Heroes", "away": "Samsung Lions"}, {"date": "2027-08-29", "home": "LG Twins", "away": "NC Dinos"}, {"date": "2027-08-29", "home": "SSG Landers", "away": "KT Wiz"}], "canceled": [{"date": "2027-03-26", "home": "Lotte Giants", "away": "KT Wiz", "wave": 1, "reason": "rain"}, {"date": "2027-04-02", "home": "Samsung Lions", "away": "Hanwha Eagles", "wave": 1, "reason": "rain"}, {"date": "2027-04-07", "home": "Lotte Giants", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-04-08", "home": "Hanwha Eagles", "away": "SSG Landers", "wave": 1, "reason": "rain"}, {"date": "2027-04-11", "home": "Doosan Bears", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-04-21", "home": "Samsung Lions", "away": "SSG Landers", "wave": 1, "reason": "rain"}, {"date": "2027-04-24", "home": "LG Twins", "away": "Doosan Bears", "wave": 1, "reason": "rain"}, {"date": "2027-04-28", "home": "Samsung Lions", "away": "KT Wiz", "wave": 1, "reason": "rain"}, {"date": "2027-05-01", "home": "LG Twins", "away": "NC Dinos", "wave": 1, "reason": "rain"}, {"date": "2027-05-05", "home": "NC Dinos", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-05-13", "home": "NC Dinos", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-05-18", "home": "Doosan Bears", "away": "Hanwha Eagles", "wave": 1, "reason": "rain"}, {"date": "2027-05-21", "home": "Hanwha Eagles", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-05-28", "home": "Samsung Lions", "away": "NC Dinos", "wave": 1, "reason": "rain"}, {"date": "2027-05-29", "home": "KIA Tigers", "away": "Hanwha Eagles", "wave": 1, "reason": "rain"}, {"date": "2027-05-29", "home": "Samsung Lions", "away": "NC Dinos", "wave": 1, "reason": "rain"}, {"date": "2027-06-01", "home": "LG Twins", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-06-02", "home": "LG Twins", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-06-03", "home": "NC Dinos", "away": "SSG Landers", "wave": 1, "reason": "rain"}, {"date": "2027-06-30", "home": "SSG Landers", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-07-08", "home": "NC Dinos", "away": "Doosan Bears", "wave": 1, "reason": "rain"}, {"date": "2027-07-09", "home": "KIA Tigers", "away": "Kiwoom Heroes", "wave": 1, "reason": "rain"}, {"date": "2027-07-10", "home": "LG Twins", "away": "Lotte Giants", "wave": 1, "reason": "rain"}, {"date": "2027-07-10", "home": "SSG Landers", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-11", "home": "SSG Landers", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-13", "home": "Hanwha Eagles", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-07-13", "home": "Lotte Giants", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-07-13", "home": "Samsung Lions", "away": "KT Wiz", "wave": 1, "reason": "rain"}, {"date": "2027-07-15", "home": "Doosan Bears", "away": "NC Dinos", "wave": 1, "reason": "rain"}, {"date": "2027-07-16", "home": "Lotte Giants", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-16", "home": "SSG Landers", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-07-17", "home": "SSG Landers", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-07-18", "home": "SSG Landers", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-07-20", "home": "NC Dinos", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-21", "home": "KIA Tigers", "away": "Kiwoom Heroes", "wave": 1, "reason": "rain"}, {"date": "2027-07-21", "home": "NC Dinos", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-22", "home": "NC Dinos", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-07-23", "home": "SSG Landers", "away": "Hanwha Eagles", "wave": 1, "reason": "rain"}, {"date": "2027-07-27", "home": "KT Wiz", "away": "NC Dinos", "wave": 1, "reason": "rain"}, {"date": "2027-07-27", "home": "Lotte Giants", "away": "SSG Landers", "wave": 1, "reason": "rain"}, {"date": "2027-07-29", "home": "Hanwha Eagles", "away": "Doosan Bears", "wave": 1, "reason": "rain"}, {"date": "2027-08-05", "home": "Hanwha Eagles", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-08-05", "home": "SSG Landers", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-08-07", "home": "LG Twins", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-08-11", "home": "Lotte Giants", "away": "Kiwoom Heroes", "wave": 1, "reason": "rain"}, {"date": "2027-08-12", "home": "Lotte Giants", "away": "Kiwoom Heroes", "wave": 1, "reason": "rain"}, {"date": "2027-08-13", "home": "Hanwha Eagles", "away": "Samsung Lions", "wave": 1, "reason": "rain"}, {"date": "2027-08-14", "home": "KIA Tigers", "away": "Lotte Giants", "wave": 1, "reason": "rain"}, {"date": "2027-08-15", "home": "Doosan Bears", "away": "LG Twins", "wave": 1, "reason": "rain"}, {"date": "2027-08-18", "home": "LG Twins", "away": "SSG Landers", "wave": 1, "reason": "rain"}, {"date": "2027-08-20", "home": "Samsung Lions", "away": "KIA Tigers", "wave": 1, "reason": "rain"}, {"date": "2027-08-26", "home": "Hanwha Eagles", "away": "Lotte Giants", "wave": 2, "reason": "rain"}, {"date": "2027-08-27", "home": "SSG Landers", "away": "KT Wiz", "wave": 2, "reason": "rain"}], "plans": {"1st round": [{"date": "2027-08-30", "home": "Kiwoom Heroes", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-08-31", "home": "Doosan Bears", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-07-15", "canceled_on": null}, {"date": "2027-08-31", "home": "SSG Landers", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "Hanwha Eagles", "away": "Lotte Giants", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "KT Wiz", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "LG Twins", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-01", "canceled_on": null}, {"date": "2027-09-01", "home": "SSG Landers", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-10", "canceled_on": null}, {"date": "2027-09-02", "home": "Doosan Bears", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-02", "home": "SSG Landers", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-11", "canceled_on": null}, {"date": "2027-09-03", "home": "KIA Tigers", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-03", "home": "KT Wiz", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-03", "home": "LG Twins", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-04", "home": "KIA Tigers", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-05-29", "canceled_on": null}, {"date": "2027-09-04", "home": "KT Wiz", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-04", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-08-07", "canceled_on": null}, {"date": "2027-09-05", "home": "Doosan Bears", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-05", "home": "Hanwha Eagles", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-05", "home": "KIA Tigers", "away": "Lotte Giants", "type": "canceled", "round": 1, "original": "2027-08-14", "canceled_on": null}, {"date": "2027-09-05", "home": "KT Wiz", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-07-27", "canceled_on": null}, {"date": "2027-09-06", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-05-21", "canceled_on": null}, {"date": "2027-09-06", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-16", "canceled_on": null}, {"date": "2027-09-07", "home": "Doosan Bears", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-07", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-17", "canceled_on": null}, {"date": "2027-09-07", "home": "Samsung Lions", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-08", "home": "Doosan Bears", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-05-18", "canceled_on": null}, {"date": "2027-09-08", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-18", "canceled_on": null}, {"date": "2027-09-08", "home": "Samsung Lions", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-08-20", "canceled_on": null}, {"date": "2027-09-09", "home": "Doosan Bears", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-08-15", "canceled_on": null}, {"date": "2027-09-09", "home": "Lotte Giants", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-09", "home": "SSG Landers", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-10", "home": "KT Wiz", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-10", "home": "Lotte Giants", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-04-07", "canceled_on": null}, {"date": "2027-09-10", "home": "SSG Landers", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-07-23", "canceled_on": null}, {"date": "2027-09-11", "home": "KT Wiz", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-11", "home": "LG Twins", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-11", "home": "Lotte Giants", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-16", "canceled_on": null}, {"date": "2027-09-11", "home": "NC Dinos", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-07-08", "canceled_on": null}, {"date": "2027-09-11", "home": "SSG Landers", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-06-30", "canceled_on": null}, {"date": "2027-09-12", "home": "KT Wiz", "away": "Lotte Giants", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-12", "home": "LG Twins", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-04-24", "canceled_on": null}, {"date": "2027-09-12", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-21", "canceled_on": null}, {"date": "2027-09-12", "home": "SSG Landers", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-13", "home": "Samsung Lions", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-04-02", "canceled_on": null}, {"date": "2027-09-14", "home": "LG Twins", "away": "Lotte Giants", "type": "canceled", "round": 1, "original": "2027-07-10", "canceled_on": null}, {"date": "2027-09-14", "home": "NC Dinos", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-14", "home": "SSG Landers", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-08-05", "canceled_on": null}, {"date": "2027-09-14", "home": "Samsung Lions", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-15", "home": "NC Dinos", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-15", "home": "SSG Landers", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-15", "home": "Samsung Lions", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-04-28", "canceled_on": null}, {"date": "2027-09-16", "home": "Doosan Bears", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Kiwoom Heroes", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Lotte Giants", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Samsung Lions", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-28", "canceled_on": null}, {"date": "2027-09-17", "home": "Hanwha Eagles", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-08-05", "canceled_on": null}, {"date": "2027-09-17", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-17", "home": "Samsung Lions", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-18", "home": "Doosan Bears", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-18", "home": "Hanwha Eagles", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-18", "home": "Lotte Giants", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-03-26", "canceled_on": null}, {"date": "2027-09-18", "home": "Samsung Lions", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-04-21", "canceled_on": null}, {"date": "2027-09-19", "home": "Doosan Bears", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-04-11", "canceled_on": null}, {"date": "2027-09-19", "home": "Hanwha Eagles", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-19", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-08-11", "canceled_on": null}, {"date": "2027-09-19", "home": "Samsung Lions", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-29", "canceled_on": null}, {"date": "2027-09-21", "home": "Doosan Bears", "away": "KT Wiz", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "KIA Tigers", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-08-12", "canceled_on": null}, {"date": "2027-09-21", "home": "NC Dinos", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-06-03", "canceled_on": null}, {"date": "2027-09-22", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-08-13", "canceled_on": null}, {"date": "2027-09-22", "home": "NC Dinos", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "KT Wiz", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "LG Twins", "away": "Doosan Bears", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "Lotte Giants", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-07-27", "canceled_on": null}, {"date": "2027-09-23", "home": "NC Dinos", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "Doosan Bears", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "Lotte Giants", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "NC Dinos", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-05-05", "canceled_on": null}, {"date": "2027-09-25", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-06-02", "canceled_on": null}, {"date": "2027-09-25", "home": "Lotte Giants", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-26", "home": "Hanwha Eagles", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-04-08", "canceled_on": null}, {"date": "2027-09-26", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-06-01", "canceled_on": null}, {"date": "2027-09-26", "home": "Lotte Giants", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-26", "home": "NC Dinos", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-28", "home": "Hanwha Eagles", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-07-29", "canceled_on": null}, {"date": "2027-09-28", "home": "LG Twins", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-28", "home": "Lotte Giants", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-28", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-05-13", "canceled_on": null}, {"date": "2027-09-29", "home": "KIA Tigers", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-07-21", "canceled_on": null}, {"date": "2027-09-29", "home": "LG Twins", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-08-18", "canceled_on": null}, {"date": "2027-09-29", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-20", "canceled_on": null}, {"date": "2027-09-30", "home": "KIA Tigers", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-07-09", "canceled_on": null}, {"date": "2027-09-30", "home": "LG Twins", "away": "KT Wiz", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-30", "home": "Lotte Giants", "away": "Doosan Bears", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-30", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-22", "canceled_on": null}], "2nd round": [{"date": "2027-08-30", "home": "Kiwoom Heroes", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-08-31", "home": "Doosan Bears", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-07-15", "canceled_on": null}, {"date": "2027-08-31", "home": "Hanwha Eagles", "away": "Lotte Giants", "type": "canceled", "round": 2, "original": "2027-08-26", "canceled_on": "2027-08-26"}, {"date": "2027-08-31", "home": "SSG Landers", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "Hanwha Eagles", "away": "Lotte Giants", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "KT Wiz", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-01", "home": "LG Twins", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-01", "canceled_on": null}, {"date": "2027-09-01", "home": "SSG Landers", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-10", "canceled_on": null}, {"date": "2027-09-02", "home": "Doosan Bears", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-02", "home": "SSG Landers", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-11", "canceled_on": null}, {"date": "2027-09-03", "home": "KIA Tigers", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-03", "home": "KT Wiz", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-03", "home": "LG Twins", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-04", "home": "KIA Tigers", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-05-29", "canceled_on": null}, {"date": "2027-09-04", "home": "KT Wiz", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-04", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-08-07", "canceled_on": null}, {"date": "2027-09-05", "home": "Doosan Bears", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-05", "home": "Hanwha Eagles", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-05", "home": "KIA Tigers", "away": "Lotte Giants", "type": "canceled", "round": 1, "original": "2027-08-14", "canceled_on": null}, {"date": "2027-09-05", "home": "KT Wiz", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-07-27", "canceled_on": null}, {"date": "2027-09-06", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-05-21", "canceled_on": null}, {"date": "2027-09-06", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-16", "canceled_on": null}, {"date": "2027-09-07", "home": "Doosan Bears", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-07", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-17", "canceled_on": null}, {"date": "2027-09-07", "home": "Samsung Lions", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-08", "home": "Doosan Bears", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-05-18", "canceled_on": null}, {"date": "2027-09-08", "home": "SSG Landers", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-18", "canceled_on": null}, {"date": "2027-09-08", "home": "Samsung Lions", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-08-20", "canceled_on": null}, {"date": "2027-09-09", "home": "Doosan Bears", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-08-15", "canceled_on": null}, {"date": "2027-09-09", "home": "Lotte Giants", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-09", "home": "SSG Landers", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-10", "home": "KT Wiz", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-10", "home": "Lotte Giants", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-04-07", "canceled_on": null}, {"date": "2027-09-10", "home": "SSG Landers", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-07-23", "canceled_on": null}, {"date": "2027-09-11", "home": "KT Wiz", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-11", "home": "LG Twins", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-11", "home": "Lotte Giants", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-16", "canceled_on": null}, {"date": "2027-09-11", "home": "NC Dinos", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-07-08", "canceled_on": null}, {"date": "2027-09-11", "home": "SSG Landers", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-06-30", "canceled_on": null}, {"date": "2027-09-12", "home": "KT Wiz", "away": "Lotte Giants", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-12", "home": "LG Twins", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-04-24", "canceled_on": null}, {"date": "2027-09-12", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-21", "canceled_on": null}, {"date": "2027-09-12", "home": "SSG Landers", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-13", "home": "Samsung Lions", "away": "Hanwha Eagles", "type": "canceled", "round": 1, "original": "2027-04-02", "canceled_on": null}, {"date": "2027-09-14", "home": "LG Twins", "away": "Lotte Giants", "type": "canceled", "round": 1, "original": "2027-07-10", "canceled_on": null}, {"date": "2027-09-14", "home": "NC Dinos", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-14", "home": "SSG Landers", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-08-05", "canceled_on": null}, {"date": "2027-09-14", "home": "Samsung Lions", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-15", "home": "NC Dinos", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-15", "home": "SSG Landers", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-15", "home": "Samsung Lions", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-04-28", "canceled_on": null}, {"date": "2027-09-16", "home": "Doosan Bears", "away": "Hanwha Eagles", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Kiwoom Heroes", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Lotte Giants", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-16", "home": "Samsung Lions", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-28", "canceled_on": null}, {"date": "2027-09-17", "home": "Hanwha Eagles", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-08-05", "canceled_on": null}, {"date": "2027-09-17", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-17", "home": "Samsung Lions", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-18", "home": "Doosan Bears", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-18", "home": "Hanwha Eagles", "away": "LG Twins", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-18", "home": "Lotte Giants", "away": "KT Wiz", "type": "canceled", "round": 1, "original": "2027-03-26", "canceled_on": null}, {"date": "2027-09-18", "home": "Samsung Lions", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-04-21", "canceled_on": null}, {"date": "2027-09-19", "home": "Doosan Bears", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-04-11", "canceled_on": null}, {"date": "2027-09-19", "home": "Hanwha Eagles", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-19", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-08-11", "canceled_on": null}, {"date": "2027-09-19", "home": "Samsung Lions", "away": "NC Dinos", "type": "canceled", "round": 1, "original": "2027-05-29", "canceled_on": null}, {"date": "2027-09-21", "home": "Doosan Bears", "away": "KT Wiz", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "KIA Tigers", "away": "LG Twins", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-21", "home": "Lotte Giants", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-08-12", "canceled_on": null}, {"date": "2027-09-21", "home": "NC Dinos", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-06-03", "canceled_on": null}, {"date": "2027-09-22", "home": "Hanwha Eagles", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-08-13", "canceled_on": null}, {"date": "2027-09-22", "home": "NC Dinos", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "KT Wiz", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "LG Twins", "away": "Doosan Bears", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-23", "home": "Lotte Giants", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-07-27", "canceled_on": null}, {"date": "2027-09-23", "home": "NC Dinos", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "Doosan Bears", "away": "Samsung Lions", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "Lotte Giants", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-24", "home": "NC Dinos", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-05-05", "canceled_on": null}, {"date": "2027-09-25", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-06-02", "canceled_on": null}, {"date": "2027-09-25", "home": "Lotte Giants", "away": "NC Dinos", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-25", "home": "SSG Landers", "away": "KT Wiz", "type": "canceled", "round": 2, "original": "2027-08-27", "canceled_on": "2027-08-27"}, {"date": "2027-09-26", "home": "Hanwha Eagles", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-04-08", "canceled_on": null}, {"date": "2027-09-26", "home": "LG Twins", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-06-01", "canceled_on": null}, {"date": "2027-09-26", "home": "Lotte Giants", "away": "KIA Tigers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-26", "home": "NC Dinos", "away": "Kiwoom Heroes", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-28", "home": "Hanwha Eagles", "away": "Doosan Bears", "type": "canceled", "round": 1, "original": "2027-07-29", "canceled_on": null}, {"date": "2027-09-28", "home": "LG Twins", "away": "SSG Landers", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-28", "home": "Lotte Giants", "away": "KIA Tigers", "type": "canceled", "round": 1, "original": "2027-07-13", "canceled_on": null}, {"date": "2027-09-28", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-05-13", "canceled_on": null}, {"date": "2027-09-29", "home": "KIA Tigers", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-07-21", "canceled_on": null}, {"date": "2027-09-29", "home": "LG Twins", "away": "SSG Landers", "type": "canceled", "round": 1, "original": "2027-08-18", "canceled_on": null}, {"date": "2027-09-29", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-20", "canceled_on": null}, {"date": "2027-09-30", "home": "KIA Tigers", "away": "Kiwoom Heroes", "type": "canceled", "round": 1, "original": "2027-07-09", "canceled_on": null}, {"date": "2027-09-30", "home": "LG Twins", "away": "KT Wiz", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-30", "home": "Lotte Giants", "away": "Doosan Bears", "type": "unscheduled", "round": 1, "original": null, "canceled_on": null}, {"date": "2027-09-30", "home": "NC Dinos", "away": "Samsung Lions", "type": "canceled", "round": 1, "original": "2027-07-22", "canceled_on": null}]}, "p1_stages": [{"name": "Initial", "sub": "Circle Method + MILP", "km": 65896.4}, {"name": "TSP", "sub": "round order + home/away swaps", "km": 60483.4}, {"name": "SA", "sub": "soft constraints", "km": 54314.0}], "p2_stages": [{"name": "Matching", "sub": "game days", "km": 25262.2}, {"name": "TSP", "sub": "order of the game days", "km": 13178.0}, {"name": "SA + TSP loop", "sub": "travel only", "km": 8502.2}, {"name": "Final SA", "sub": "soft constraints", "km": 9357.3}, {"name": "2nd round", "sub": "1st round + inserted games", "km": 9674.5, "base": 9357.3}], "actual": {"names": ["Actual KBO", "Initial", "TSP", "SA"], "years": {"Actual KBO": 2027, "Initial": 2027, "TSP": 2027, "SA": 2027}, "range": ["2027-03-20", "2027-08-29"], "games": 675, "games_per_team": 135, "teams": ["LG Twins", "Doosan Bears", "Kiwoom Heroes", "SSG Landers", "KT Wiz", "Hanwha Eagles", "Samsung Lions", "KIA Tigers", "NC Dinos", "Lotte Giants"], "short": ["LG", "Doosan", "Kiwoom", "SSG", "KT", "Hanwha", "Samsung", "KIA", "NC", "Lotte"], "team_km": {"Actual KBO": [5910.6519, 5886.0666, 6190.8811, 5673.6727, 5231.7462, 5393.3755, 6071.4956, 6390.9034, 6480.7582, 6271.5676], "Initial": [5325.9269, 5590.2021, 5601.7191, 6734.2782, 6234.884, 5294.4403, 7291.1252, 7934.4812, 7011.2977, 8878.0094], "TSP": [5325.9269, 5294.3788, 5407.7659, 5596.9945, 5676.685, 4776.0391, 6434.2781, 7044.7149, 6530.9488, 8395.7126], "SA": [5116.8821, 4925.632, 5145.7862, 5149.0965, 4994.0181, 5099.8308, 5700.686, 6133.7827, 5718.3668, 6329.8785]}, "raw": {"Actual KBO": {"S1": 59501.1188, "S2": 394.9687, "S3": 1.0, "S4": 29376.4742, "S5": 1059597.9453}, "Initial": {"S1": 65896.3641, "S2": 1145.044, "S3": 0.0, "S4": 32832.6224, "S5": 1063207.3516}, "TSP": {"S1": 60483.4445, "S2": 1017.155, "S3": 0.0, "S4": 29346.5158, "S5": 1015738.8431}, "SA": {"S1": 54313.9597, "S2": 476.7289, "S3": 0.0, "S4": 16747.7601, "S5": 1023642.764}}, "weighted": {"Actual KBO": {"S1": 9.0295, "S2": 0.6899, "S3": 3.0, "S4": 1.7895, "S5": 1.9932, "F": 16.5021}, "Initial": {"S1": 10.0, "S2": 2.0, "S3": 0.0, "S4": 2.0, "S5": 2.0, "F": 16.0}, "TSP": {"S1": 9.1786, "S2": 1.7766, "S3": 0.0, "S4": 1.7876, "S5": 1.9107, "F": 14.6535}, "SA": {"S1": 8.2423, "S2": 0.8327, "S3": 0.0, "S4": 1.0202, "S5": 1.9256, "F": 12.0208}}, "weights": {"S1": 10.0, "S2": 2.0, "S3": 3.0, "S4": 2.0, "S5": 2.0}, "pairs": {"Actual KBO": {"9:6": 45, "12:3": 0, "15:0": 0}, "Initial": {"9:6": 22, "12:3": 18, "15:0": 5}, "TSP": {"9:6": 23, "12:3": 20, "15:0": 2}, "SA": {"9:6": 23, "12:3": 20, "15:0": 2}}, "quality": {"Actual KBO": {"Pairs outside 9:6": 0.0, "Max games against same opponent": 4.0, "Weekend home min": 32.0, "Weekend home max": 36.0, "Weekend home range": 4.0, "Weekend home SD": 1.6733}, "Initial": {"Pairs outside 9:6": 23.0, "Max games against same opponent": 4.0, "Weekend home min": 24.0, "Weekend home max": 44.0, "Weekend home range": 20.0, "Weekend home SD": 5.933}, "TSP": {"Pairs outside 9:6": 22.0, "Max games against same opponent": 6.0, "Weekend home min": 24.0, "Weekend home max": 41.0, "Weekend home range": 17.0, "Weekend home SD": 5.5678}, "SA": {"Pairs outside 9:6": 22.0, "Max games against same opponent": 12.0, "Weekend home min": 26.0, "Weekend home max": 41.0, "Weekend home range": 15.0, "Weekend home SD": 5.6745}}, "same_opponent": {"Actual KBO": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4], "Initial": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4], "TSP": [6, 6, 6, 6, 6, 6, 6, 6, 6, 6], "SA": [12, 10, 6, 6, 6, 9, 6, 12, 10, 6]}, "weekend_home": {"Actual KBO": [32, 36, 33, 35, 32, 33, 32, 35, 36, 36], "Initial": [29, 36, 24, 44, 32, 39, 30, 29, 41, 36], "TSP": [41, 27, 24, 35, 38, 30, 33, 41, 32, 39], "SA": [41, 27, 36, 41, 26, 33, 39, 38, 26, 33]}, "home": {"Actual KBO": [66, 69, 66, 69, 69, 69, 66, 66, 66, 69], "Initial": [66, 66, 66, 69, 69, 69, 66, 66, 69, 69], "TSP": [66, 66, 69, 69, 66, 69, 69, 69, 66, 66], "SA": [66, 66, 69, 69, 66, 69, 69, 69, 66, 66]}, "away": {"Actual KBO": [69, 66, 69, 66, 66, 66, 69, 69, 69, 66], "Initial": [69, 69, 69, 66, 66, 66, 69, 69, 66, 66], "TSP": [69, 69, 66, 66, 69, 66, 66, 66, 69, 69], "SA": [69, 69, 66, 66, 69, 66, 66, 66, 69, 69]}}};
+const T = Object.fromEntries(DATA.teams.map(t => [t.name, t]));
+const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const fmt = s => { const d = parse(s); return `${d.getMonth()+1}/${d.getDate()} (${DOW[d.getDay()]})`; };
+const km = v => Math.round(v).toLocaleString("en-US") + " km";
+const planNames = Object.keys(DATA.plans);
+const FINAL = planNames[planNames.length - 1];
+
+function lum(hex) {
+  const c = [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+const chip = (name, title) => {
+  const t = T[name];
+  return `<span class="tm" style="background:${t.color};color:${lum(t.color) > 0.45 ? "#111" : "#fff"}"
+            title="${title || t.name}">${t.short}</span>`;
+};
+const card = (k, v, sub) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
+const group = (label, items) =>
+  `<div class="cardgroup"><div class="gl">${label}</div><div class="cards">${items.map(([k, v, sub]) => card(k, v, sub)).join("")}</div></div>`;
+
+document.getElementById("sub").textContent =
+  `Season ${DATA.season.join("/")} · ${fmt(DATA.first)} – ${fmt(DATA.last)}`;
+function showTab(id) {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === id));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === id));
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- shared helpers ---------- */
+function monthsBetween(a, b) {
+  const out = [];
+  for (let d = parse(a); d <= parse(b); d.setMonth(d.getMonth() + 1, 1)) out.push([d.getFullYear(), d.getMonth()]);
+  return out;
+}
+// same date, same teams -> one line with xN
+function lines(entries) {
+  const out = [], seen = {};
+  entries.forEach(e => {
+    const k = e.kind + "|" + e.home + "|" + e.away;
+    if (e.kind !== "can" && seen[k]) { seen[k].n += 1; return; }
+    const l = {...e, n: 1}; seen[k] = l; out.push(l);
+  });
+  const order = {reg: 0, rs: 1, r2: 2, can: 3};
+  return out.sort((a, b) => order[a.kind] - order[b.kind]);
+}
+const makeupOf = (c, plan) => DATA.plans[plan].find(g => g.type === "canceled" && g.home === c.home
+  && g.away === c.away && (g.original === c.date || g.canceled_on === c.date));
+function pairsDH(games) {
+  const p = {};
+  games.forEach(g => { const k = g.date + g.home + g.away; p[k] = (p[k] || 0) + 1; });
+  return Object.values(p).filter(n => n >= 2).length;
+}
+
+// cards shared by the two calendar tabs (season level, final plan)
+function commonCards() {
+  const fin = DATA.plans[FINAL];
+  const all = DATA.regular.length + fin.length;
+  const end = DATA.regular.concat(fin).map(g => g.date).sort().pop();
+  return group("Season", [
+    ["Games", all],
+    ["Total travel", km(DATA.main_km + DATA.plan_km[FINAL])],
+    ["Unscheduled games", DATA.unscheduled],
+    ["Canceled games", DATA.canceled.length],
+    ["Season ends (final)", fmt(end)],
+    ["Remaining games start", fmt(DATA.rs_start)],
+  ]);
+}
+
+/* ---------- calendar view (used by both tabs) ---------- */
+function CalendarView(cfg) {
+  const v = { month: 0, team: "", selected: cfg.first, plan: FINAL, cfg };
+  v.months = monthsBetween(cfg.first, cfg.last);
+  const root = document.getElementById(cfg.root);
+
+  v.entries = () => {
+    const m = {};
+    cfg.games(v).forEach(e => (m[e.date] = m[e.date] || []).push(e));
+    return m;
+  };
+  v.goto = s => {
+    v.selected = s;
+    const d = parse(s);
+    v.month = Math.max(0, v.months.findIndex(m => m[0] === d.getFullYear() && m[1] === d.getMonth()));
+    v.render();
+  };
+
+  v.render = () => {
+    const days = v.entries();
+    let tb = `<div class="toolbar">`;
+    if (cfg.planSelector) tb += `<span><label>Rescheduling</label><span class="seg">` +
+      planNames.map(n => `<button data-plan="${n}" class="${n === v.plan ? "on" : ""}">${n}</button>`).join("") + `</span></span>`;
+    tb += `<span><label>Team</label><select class="teamSel"><option value="">All teams</option>` +
+      DATA.teams.map(t => `<option value="${t.name}" ${t.name === v.team ? "selected" : ""}>${t.name}</option>`).join("") +
+      `</select></span></div>`;
+
+    let cards = commonCards() + (cfg.extraCards ? cfg.extraCards(v) : "");
+
+    // month index tabs + calendar
+    const [y, m] = v.months[v.month];
+    let cal = `<div class="mtabs">` + v.months.map((mm, i) =>
+      `<button class="mtab ${i === v.month ? "on" : ""}" data-m="${i}">${MON[mm[1]].slice(0, 3)} ${mm[0]}</button>`).join("") + `</div>`;
+    cal += `<div class="month"><div class="grid">`;
+    DOW.forEach((d, i) => cal += `<div class="dow ${i === 0 ? "sun" : i === 6 ? "sat" : ""}">${d}</div>`);
+    const start = new Date(y, m, 1 - new Date(y, m, 1).getDay());
+    const inRange = s => s >= cfg.first && s <= cfg.last;
+    const EDGE = {[DATA.main_last]: ["Last regular day", "season"], [DATA.rs_start]: ["Remaining games start", "remaining"]};
+    for (let w = 0; w < 6; w++) {
+      const week = [...Array(7)].map((_, k) => { const d = new Date(start); d.setDate(start.getDate() + 7 * w + k); return d; });
+      if (!week.some(d => d.getMonth() === m)) continue;        // the whole month, week by week
+      week.forEach(d => {
+        const s = iso(d);
+        const edge = EDGE[s];
+        if (d.getMonth() !== m) { cal += `<div class="day out"></div>`; return; }
+        if (!inRange(s)) {
+          // outside this tab's period: dim; the boundary day of the other tab links there
+          const jump = edge && edge[1] !== cfg.root;
+          cal += `<div class="day out ${jump ? "jump edge" : ""}" ${jump ? `data-jump="${edge[1]}" data-to="${s}"` : ""}>` +
+                 `<div class="num" style="color:#c4c8cf">${d.getDate()}</div>` +
+                 (jump ? `<span class="mark e">${edge[0]} →</span>` : "") + `</div>`;
+          return;
+        }
+        const hol = DATA.holidays[s], dow = d.getDay();
+        const es = days[s] || [];
+        const hasNew = es.some(e => e.kind === "r2");
+        const cls = ["day", dow === 1 ? "mon" : "", hol ? "hol" : "", hasNew ? "hasnew" : "",
+                     edge ? "edge" : "", s === v.selected ? "sel" : ""].join(" ");
+        const ncls = hol || dow === 0 ? "sun" : dow === 6 ? "sat" : "";
+        cal += `<div class="${cls}" data-d="${s}"><div class="num ${ncls}">${d.getDate()}${hol ? `<span class="hn" title="${hol}">${hol}</span>` : ""}</div>`;
+        if (edge) cal += `<span class="mark e">${edge[0]}</span> `;
+        const mk = DATA.marks[s];
+        if (mk) cal += `<span class="mark ${mk === "Target end" ? "t" : mk === "Final deadline" ? "d" : mk === "All-Star break" ? "b" : "c"}">${mk}</span>`;
+        if (!es.length) cal += `<div class="off">No games</div>`;
+        lines(es).forEach(l => {
+          const dim = v.team && l.home !== v.team && l.away !== v.team ? "dim" : "";
+          cal += `<div class="ln ${l.kind} ${dim}">${chip(l.away)}<span class="vs">vs</span>${chip(l.home)}` +
+                 `${l.n > 1 ? `<span class="x2">×${l.n}</span>` : ""}</div>`;
+        });
+        cal += `</div>`;
+      });
+    }
+    cal += `</div></div><div class="legend">${cfg.legend}</div>`;
+
+    root.innerHTML = tb + cards + `<div class="layout"><div>${cal}</div><aside class="detail">${detail(days)}</aside></div>`;
+
+    root.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => { v.plan = b.dataset.plan; v.render(); });
+    root.querySelector(".teamSel").onchange = e => { v.team = e.target.value; v.render(); };
+    root.querySelectorAll(".mtab").forEach(b => b.onclick = () => {
+      v.month = +b.dataset.m;
+      const [yy, mm] = v.months[v.month];
+      const f = iso(new Date(yy, mm, 1));
+      v.selected = f < cfg.first ? cfg.first : f;
+      v.render();
+    });
+    root.querySelectorAll(".day[data-d]").forEach(c => c.onclick = () => { v.selected = c.dataset.d; v.render(); });
+    root.querySelectorAll(".day[data-jump]").forEach(c => c.onclick = () => {
+      const target = VIEWS[c.dataset.jump];
+      showTab(target.cfg.root);
+      target.goto(c.dataset.to);
+    });
+    root.querySelectorAll("a[data-go]").forEach(a => a.onclick = () => {
+      const target = VIEWS[a.dataset.view];
+      showTab(target.cfg.root);
+      target.goto(a.dataset.go);
+    });
+  };
+
+  function detail(days) {
+    const s = v.selected, es = days[s] || [];
+    const hol = DATA.holidays[s], mk = DATA.marks[s];
+    const edge = s === DATA.main_last ? "Last regular day" : s === DATA.rs_start ? "Remaining games start" : "";
+    let h = `<h3>${fmt(s)}</h3><div class="hd">${[edge, hol, mk].filter(Boolean).join(" · ") || "&nbsp;"}</div>`;
+    if (!es.length) h += `<div class="gm" style="color:var(--muted)">No games on this day.</div>`;
+    lines(es).forEach(l => {
+      h += `<div class="gm"><div class="tms">${chip(l.away, l.away)} <span style="font-weight:400;color:var(--muted)">@</span> ${chip(l.home, l.home)}` +
+           `${l.n > 1 ? ` <span class="tag" style="background:#111827;color:#fff;margin:0">Doubleheader ×${l.n}</span>` : ""}</div>`;
+      h += `<div class="st">${l.away} at ${l.home} · ${T[l.home].stadium}</div>`;
+      h += cfg.status(l, v);
+      h += `</div>`;
+    });
+    return h;
+  }
+  return v;
+}
+
+/* ---------- tab 1: season schedule ---------- */
+const seasonView = CalendarView({
+  root: "season", first: DATA.main_first, last: DATA.main_last,
+  games: () => DATA.regular.map(g => ({...g, kind: "reg"})).concat(DATA.canceled.map(g => ({...g, kind: "can"}))),
+  status: (l) => {
+    if (l.kind === "reg") return `<span class="tag reg">Regular schedule</span>`;
+    const mu = makeupOf(l, FINAL);
+    return `<span class="tag can">Canceled (${l.reason || "rain"})</span><div class="st">` +
+      (mu ? `Rescheduled to <a data-view="remaining" data-go="${mu.date}">${fmt(mu.date)}</a> (${mu.round >= 2 ? "2nd" : "1st"} round)`
+          : "Not rescheduled") + `</div>`;
+  },
+  legend: [
+    `<span>Each line: <b>away vs home</b> in team colors</span>`,
+    `<span><span class="sw" style="background:#fff;border:1px solid #e5e7eb"></span>Regular schedule</span>`,
+    `<span><span class="sw" style="background:#d1d5db;opacity:.6"></span>Canceled (rain)</span>`,
+    `<span><span class="sw" style="background:#f6f7f9;border:1px solid #e5e7eb"></span>Monday</span>`,
+    `<span><span class="sw" style="background:#fdf1f1;border:1px solid #f3d0d0"></span>Public holiday</span>`,
+    `<span><span class="sw" style="background:#fff;box-shadow:inset 0 -4px 0 #7c6bd6;border:1px solid #e5e7eb"></span>Last regular day / remaining games start</span>`,
+  ].join(""),
+});
+
+/* ---------- tab 2: remaining games ---------- */
+const remainingView = CalendarView({
+  root: "remaining", first: DATA.rs_start, last: DATA.last, planSelector: true,
+  // games added in the selected round are highlighted; earlier rounds look plain
+  games: v => DATA.plans[v.plan].map(g => ({...g, kind: v.plan !== planNames[0] && g.round >= 2 ? "r2" : "rs"})),
+  extraCards: v => {
+    const p = DATA.plans[v.plan];
+    const added = p.filter(g => g.round >= 2);
+    const firstKm = DATA.plan_km[planNames[0]], thisKm = DATA.plan_km[v.plan];
+    const travel = v.plan === planNames[0]
+      ? [`Travel (this period)`, km(firstKm)]
+      : [`Travel (this period)`, `${Math.round(firstKm).toLocaleString("en-US")} + ${Math.round(thisKm - firstKm).toLocaleString("en-US")} km`,
+         `1st round + added = ${km(thisKm)}`];
+    return group(`Remaining games · ${v.plan}`, [
+      ["Remaining games", p.length, `${p.filter(g => g.type !== "canceled").length} unscheduled + ${p.filter(g => g.type === "canceled").length} makeups`],
+      ["Makeups of canceled games", p.filter(g => g.type === "canceled").length, "canceled during the main schedule"],
+      ...(v.plan !== planNames[0] ? [["Added in this round", added.length]] : []),
+      ["Ends", fmt(p.map(g => g.date).sort().pop())],
+      ["After target end", p.filter(g => g.date > DATA.target).length],
+      ["Doubleheaders", pairsDH(p)],
+      ["Monday games", p.filter(g => parse(g.date).getDay() === 1).length],
+      travel,
+    ]);
+  },
+  status: (l) => {
+    const label = l.round >= 2 ? "Added in the 2nd round" : "Rescheduled in the 1st round";
+    let h = `<span class="tag ${l.round >= 2 ? "r2" : "rs"}">${label}</span><div class="st">`;
+    const orig = l.original || l.canceled_on;
+    h += l.type === "canceled"
+      ? `Makeup of the game canceled on <a data-view="season" data-go="${orig}">${fmt(orig)}</a>`
+      : "Unscheduled game (16th meeting of the pair)";
+    h += `</div>`;
+    if (l.date > DATA.target) h += `<span class="tag late">After the target end date</span>`;
+    return h;
+  },
+  legend: [
+    `<span>Each line: <b>away vs home</b> in team colors</span>`,
+    `<span><span class="sw" style="background:#fff;border:1px solid #e5e7eb"></span>Rescheduled game</span>`,
+    `<span><span class="sw" style="background:#fde9a8;box-shadow:0 0 0 1px #e0a106 inset"></span>Added in the 2nd round (when "2nd round" is selected)</span>`,
+    `<span><span class="sw" style="background:#111827;width:20px;height:12px;border-radius:6px"></span>×2 Doubleheader</span>`,
+    `<span><span class="sw" style="background:#f6f7f9;border:1px solid #e5e7eb"></span>Monday</span>`,
+    `<span><span class="sw" style="background:#fdf1f1;border:1px solid #f3d0d0"></span>Public holiday</span>`,
+    `<span><span class="sw" style="background:#fff;box-shadow:inset 0 -4px 0 #7c6bd6;border:1px solid #e5e7eb"></span>Last regular day / remaining games start</span>`,
+  ].join(""),
+});
+const VIEWS = {season: seasonView, remaining: remainingView};
+
+
+/* ---------- stage comparison ---------- */
+function barChart(title, desc, stages, color) {
+  const W = 600, rowH = 50, left = 200, right = 130, top = 6;
+  const H = top + stages.length * rowH + 8;
+  const max = Math.max(...stages.map(s => s.km));
+  const base = stages[0].km;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title}">`;
+  stages.forEach((s, i) => {
+    const y = top + i * rowH;
+    const w = (W - left - right) * s.km / max;
+    const last = i === stages.length - 1;
+    const pct = i === 0 ? "" : ` (${s.km < base ? "−" : "+"}${Math.abs(100 * (s.km - base) / base).toFixed(1)}%)`;
+    svg += `<text x="${left - 12}" y="${y + 19}" text-anchor="end" font-size="13" font-weight="600" fill="#1d2433">${s.name}</text>`;
+    if (s.sub) svg += `<text x="${left - 12}" y="${y + 34}" text-anchor="end" font-size="10.5" fill="#6b7280">${s.sub}</text>`;
+    if (s.base) {   // stacked: earlier plan + added travel
+      const wb = (W - left - right) * s.base / max;
+      svg += `<rect x="${left}" y="${y + 8}" width="${wb}" height="24" rx="4" fill="${color}" opacity="0.55"><title>1st round: ${km(s.base)}</title></rect>`;
+      svg += `<rect x="${left + wb}" y="${y + 8}" width="${Math.max(w - wb, 1)}" height="24" fill="${color}"><title>added: ${km(s.km - s.base)}</title></rect>`;
+      svg += `<text x="${left + w + 8}" y="${y + 19}" font-size="12.5" fill="#1d2433">${km(s.km)}<tspan fill="#6b7280">${pct}</tspan></text>`;
+      svg += `<text x="${left + w + 8}" y="${y + 33}" font-size="10.5" fill="#6b7280">${Math.round(s.base).toLocaleString("en-US")} + ${Math.round(s.km - s.base).toLocaleString("en-US")} added</text>`;
+    } else {
+      svg += `<rect x="${left}" y="${y + 8}" width="${w}" height="24" rx="4" fill="${color}" opacity="${last ? 1 : 0.55}"><title>${s.name}: ${km(s.km)}</title></rect>`;
+      svg += `<text x="${left + w + 8}" y="${y + 25}" font-size="12.5" fill="#1d2433">${km(s.km)}<tspan fill="#6b7280">${pct}</tspan></text>`;
+    }
+  });
+  return `<div class="chart"><h2>${title}</h2><p>${desc}</p>${svg}</div>`;
+}
+
+document.getElementById("charts").innerHTML =
+  barChart("Problem 1 · Static scheduling", "Total travel distance of all teams over the main schedule",
+           DATA.p1_stages, "#2f5d8a") +
+  barChart("Problem 2 · Dynamic rescheduling", "Total travel distance of all teams in the rescheduling period",
+           DATA.p2_stages, "#b5532b");
+
+
+seasonView.render();
+remainingView.render();
+
+/* ---------- tab 4: actual KBO comparison ---------- */
+const A = DATA.actual;
+const SCOL = {"Actual KBO": "#275279", "Initial": "#a3abb4", "TSP": "#5f9e96", "SA": "#d56827"};
+const KCOL = {S1: "#2f5d8a", S2: "#7fb0c9", S3: "#b5532b", S4: "#e0a106", S5: "#7c6bd6"};
+const KNAME = {S1: "S1 travel", S2: "S2 fairness (SD)", S3: "S3 long home/away runs", S4: "S4 Thu → Fri travel", S5: "S5 attendance loss"};
+const nf = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
+const OPT = A.names.filter(n => n !== "Actual KBO");
+let cmpStage = OPT[OPT.length - 1];
+
+function sum(a) { return a.reduce((x, y) => x + y, 0); }
+function sd(a) { const m = sum(a) / a.length; return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / a.length); }
+
+function kcard(label, actual, opt, digits, unit) {
+  const pct = actual ? 100 * (opt - actual) / Math.abs(actual) : 0;
+  const cls = Math.abs(pct) < 0.05 ? "same" : pct < 0 ? "good" : "bad";
+  const delta = actual ? `${pct < 0 ? "−" : "+"}${Math.abs(pct).toFixed(1)}% vs actual` : (opt === actual ? "same" : `${opt > actual ? "+" : "−"}${nf(Math.abs(opt - actual), digits)}`);
+  return `<div class="kcard"><div class="k">${label}</div>
+    <div class="row"><span class="a">${nf(actual, digits)}</span><span class="arr">→</span><span class="b">${nf(opt, digits)}</span><span class="arr">${unit || ""}</span></div>
+    <div class="d ${cls}">${delta}</div></div>`;
+}
+
+function hbars(rows, opts) {   // rows: [{name, value, color}]
+  const W = 560, rowH = 38, left = 110, right = 150;
+  const max = Math.max(...rows.map(r => r.value));
+  const base = rows[0].value;
+  let svg = `<svg viewBox="0 0 ${W} ${rows.length * rowH + 6}" width="100%">`;
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4, w = (W - left - right) * r.value / max;
+    const pct = i === 0 ? "" : ` (${r.value < base ? "−" : "+"}${Math.abs(100 * (r.value - base) / base).toFixed(1)}%)`;
+    svg += `<text x="${left - 10}" y="${y + 20}" text-anchor="end" font-size="12.5" font-weight="600" fill="#1d2433">${r.name}</text>`;
+    svg += `<rect x="${left}" y="${y + 6}" width="${w}" height="22" rx="4" fill="${r.color}"><title>${r.name}: ${nf(r.value, opts.digits)}</title></rect>`;
+    svg += `<text x="${left + w + 8}" y="${y + 22}" font-size="12" fill="#1d2433">${nf(r.value, opts.digits)}${opts.unit || ""}<tspan fill="#6b7280">${pct}</tspan></text>`;
+  });
+  return svg + `</svg>`;
+}
+
+function stackedF() {
+  const keys = ["S1", "S2", "S3", "S4", "S5"];
+  const W = 560, rowH = 38, left = 110, right = 70;
+  const max = Math.max(...A.names.map(n => A.weighted[n].F));
+  let svg = `<svg viewBox="0 0 ${W} ${A.names.length * rowH + 6}" width="100%">`;
+  A.names.forEach((n, i) => {
+    const y = i * rowH + 4;
+    let x = left;
+    svg += `<text x="${left - 10}" y="${y + 20}" text-anchor="end" font-size="12.5" font-weight="600" fill="#1d2433">${n}</text>`;
+    keys.forEach(k => {
+      const v = A.weighted[n][k] || 0, w = (W - left - right) * v / max;
+      if (w > 0) svg += `<rect x="${x}" y="${y + 6}" width="${w}" height="22" fill="${KCOL[k]}"><title>${n} · ${KNAME[k]}: ${nf(v, 3)} (raw ${nf(A.raw[n][k], 1)})</title></rect>`;
+      x += w;
+    });
+    svg += `<text x="${x + 8}" y="${y + 22}" font-size="12" font-weight="600" fill="#1d2433">${nf(A.weighted[n].F, 2)}</text>`;
+  });
+  return svg + `</svg>`;
+}
+
+function dumbbell(stage) {
+  const rows = A.teams.map((t, i) => ({t, s: A.short[i], a: A.team_km["Actual KBO"][i], b: A.team_km[stage][i]}))
+                      .sort((x, y) => x.a - y.a);
+  const W = 560, rowH = 30, left = 80, right = 24, top = 26;
+  const all = rows.flatMap(r => [r.a, r.b]);
+  const lo = Math.floor(Math.min(...all) / 500) * 500, hi = Math.ceil(Math.max(...all) / 500) * 500;
+  const X = v => left + (W - left - right) * (v - lo) / (hi - lo);
+  const H = top + rows.length * rowH + 22;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for (let v = lo; v <= hi; v += 500) {
+    svg += `<line x1="${X(v)}" x2="${X(v)}" y1="${top - 6}" y2="${H - 22}" stroke="#eef0f2"/>`;
+    svg += `<text x="${X(v)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6b7280">${nf(v)}</text>`;
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + 10;
+    const better = r.b < r.a;
+    svg += `<text x="${left - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="#1d2433">${r.s}</text>`;
+    svg += `<line x1="${X(r.a)}" x2="${X(r.b)}" y1="${y}" y2="${y}" stroke="${better ? "#9fd3b8" : "#f1b4ae"}" stroke-width="4" stroke-linecap="round"/>`;
+    svg += `<circle cx="${X(r.a)}" cy="${y}" r="6" fill="${SCOL["Actual KBO"]}"><title>${r.t} · Actual KBO: ${nf(r.a)} km</title></circle>`;
+    svg += `<circle cx="${X(r.b)}" cy="${y}" r="6" fill="${SCOL[stage]}"><title>${r.t} · ${stage}: ${nf(r.b)} km (${better ? "−" : "+"}${nf(Math.abs(r.b - r.a))} km)</title></circle>`;
+  });
+  svg += `<text x="${left}" y="12" font-size="11" fill="#6b7280">km per team, ${A.games_per_team} games · green: ${stage} travels less, red: more</text>`;
+  return svg + `</svg>`;
+}
+
+function pairBars() {
+  const order = Object.keys(A.pairs[A.names[0]]).sort((x, y) => parseInt(x) - parseInt(y));
+  const pcol = {"9:6": "#2f7d6d", "12:3": "#e0a106", "15:0": "#b42318"};
+  const W = 560, rowH = 38, left = 110, right = 20, total = 45;
+  let svg = `<svg viewBox="0 0 ${W} ${A.names.length * rowH + 6}" width="100%">`;
+  A.names.forEach((n, i) => {
+    const y = i * rowH + 4;
+    let x = left;
+    svg += `<text x="${left - 10}" y="${y + 20}" text-anchor="end" font-size="12.5" font-weight="600" fill="#1d2433">${n}</text>`;
+    order.forEach(k => {
+      const c = A.pairs[n][k] || 0, w = (W - left - right) * c / total;
+      if (!c) return;
+      svg += `<rect x="${x}" y="${y + 6}" width="${w}" height="22" fill="${pcol[k] || "#999"}"><title>${n} · ${k}: ${c} pairs</title></rect>`;
+      if (w > 22) svg += `<text x="${x + w / 2}" y="${y + 21}" text-anchor="middle" font-size="11" fill="#fff" font-weight="600">${c}</text>`;
+      x += w;
+    });
+  });
+  return {svg: svg + `</svg>`, legend: order.map(k => `<span><i style="background:${pcol[k] || "#999"}"></i>${k}</span>`).join("")};
+}
+
+function summaryTable() {
+  const rows = [
+    ["Travel", null],
+    ["Total travel (km)", n => sum(A.team_km[n]), 0],
+    ["Mean per team (km)", n => sum(A.team_km[n]) / A.teams.length, 0],
+    ["Fairness: SD of team travel (km)", n => A.raw[n].S2, 1],
+    ["Max − min team travel (km)", n => Math.max(...A.team_km[n]) - Math.min(...A.team_km[n]), 0],
+    ["Soft constraints (same weights as the SA run)", null],
+    ["F (lower is better)", n => A.weighted[n].F, 3],
+    ...["S1", "S2", "S3", "S4", "S5"].map(k => [`  ${KNAME[k]} (weighted)`, n => A.weighted[n][k], 3]),
+    ["Quality", null],
+    ["Pairs outside 9:6 (of 45)", n => A.quality[n]["Pairs outside 9:6"], 0],
+    ["Max games in a row vs the same opponent", n => A.quality[n]["Max games against same opponent"], 0],
+    ["Weekend home games: max − min", n => A.quality[n]["Weekend home range"], 0],
+    ["Weekend home games: SD", n => A.quality[n]["Weekend home SD"], 2],
+  ];
+  let h = `<table class="cmp"><thead><tr><th>Lower is better</th>` +
+          A.names.map(n => `<th style="color:${SCOL[n]}">${n}${A.years[n] ? ` (${A.years[n]})` : ""}</th>`).join("") + `</tr></thead><tbody>`;
+  rows.forEach(([label, f, d]) => {
+    if (!f) { h += `<tr class="grp"><td colspan="${A.names.length + 1}">${label}</td></tr>`; return; }
+    const vals = A.names.map(n => f(n));
+    const best = Math.min(...vals);
+    h += `<tr><td>${label}</td>` + vals.map(v => `<td class="${Math.abs(v - best) < 1e-9 ? "best" : ""}">${nf(v, d)}</td>`).join("") + `</tr>`;
+  });
+  return h + `</tbody></table>`;
+}
+
+function teamTable(stage) {
+  let h = `<table class="cmp"><thead><tr><th>Team</th><th>Travel actual</th><th>Travel ${stage}</th><th>Δ</th>` +
+          `<th>Home : away actual</th><th>Home : away ${stage}</th><th>Weekend home actual</th><th>Weekend home ${stage}</th>` +
+          `<th>Same opponent run actual</th><th>Same opponent run ${stage}</th></tr></thead><tbody>`;
+  A.teams.forEach((t, i) => {
+    const a = A.team_km["Actual KBO"][i], b = A.team_km[stage][i], pct = 100 * (b - a) / a;
+    h += `<tr><td>${chip(t)} ${t}</td><td>${nf(a)}</td><td>${nf(b)}</td>` +
+         `<td class="${pct < 0 ? "good" : "bad"}">${pct < 0 ? "−" : "+"}${Math.abs(pct).toFixed(1)}%</td>` +
+         `<td>${A.home["Actual KBO"][i]} : ${A.away["Actual KBO"][i]}</td><td>${A.home[stage][i]} : ${A.away[stage][i]}</td>` +
+         `<td>${A.weekend_home["Actual KBO"][i]}</td><td>${A.weekend_home[stage][i]}</td>` +
+         `<td>${A.same_opponent["Actual KBO"][i]}</td><td>${A.same_opponent[stage][i]}</td></tr>`;
+  });
+  return h + `</tbody></table>`;
+}
+
+function renderActual() {
+  const act = "Actual KBO", st = cmpStage;
+  const pb = pairBars();
+  const yrs = `${A.years[act]} actual vs ${A.years[st]} ${st}`;
+  let h = `<p class="intro">The actual ${A.years[act]} KBO schedule (${fmt(A.range[0])} – ${fmt(A.range[1])}) against our schedules, on the
+    ${A.games} games of the main schedule (${A.games_per_team} per team; the unscheduled games are excluded). Travel uses the same
+    distance model, and F uses the weights and scales of the SA run. ${A.years[act] === A.years[st]
+      ? `Both are ${A.years[act]} schedules on the same calendar (opening series, All-Star break, 4-game series after it).`
+      : `The seasons differ (${A.years[act]} vs ${A.years[st]}), so weekends follow each schedule's own dates.`}</p>`;
+  h += `<div class="toolbar"><span><label>Compare actual with</label><span class="seg">` +
+       OPT.map(n => `<button data-stage="${n}" class="${n === st ? "on" : ""}">${n}</button>`).join("") + `</span></span></div>`;
+  h += `<div class="cardgroup"><div class="gl">${yrs} · actual → ${st}</div><div class="cards">` +
+    kcard("Total travel (km)", sum(A.team_km[act]), sum(A.team_km[st]), 0) +
+    kcard("Fairness: SD of team travel (km)", A.raw[act].S2, A.raw[st].S2, 0) +
+    kcard("Soft-constraint objective F", A.weighted[act].F, A.weighted[st].F, 2) +
+    kcard("Thu → Fri travel (km)", A.raw[act].S4, A.raw[st].S4, 0) +
+    kcard("Pairs outside 9:6", A.quality[act]["Pairs outside 9:6"], A.quality[st]["Pairs outside 9:6"], 0) +
+    kcard("Max games vs the same opponent", A.quality[act]["Max games against same opponent"], A.quality[st]["Max games against same opponent"], 0) +
+    kcard("Weekend home games: max − min", A.quality[act]["Weekend home range"], A.quality[st]["Weekend home range"], 0) +
+    `</div></div>`;
+  h += `<div class="charts2">`;
+  h += `<div class="chart"><h2>Total travel distance</h2><p>All teams, ${A.games} games · % vs actual</p>` +
+       hbars(A.names.map(n => ({name: n, value: sum(A.team_km[n]), color: SCOL[n]})), {digits: 0, unit: " km"}) + `</div>`;
+  h += `<div class="chart"><h2>Soft-constraint objective F</h2><p>Weighted S1–S5 (weight × metric / initial value) · lower is better</p>` +
+       `<div class="lg">${["S1","S2","S3","S4","S5"].map(k => `<span><i style="background:${KCOL[k]}"></i>${KNAME[k]}</span>`).join("")}</div>` + stackedF() + `</div>`;
+  h += `<div class="chart"><h2>Travel per team: actual vs ${st}</h2><p>Sorted by actual travel</p>` +
+       `<div class="lg"><span><i style="background:${SCOL[act]};border-radius:6px"></i>Actual KBO</span><span><i style="background:${SCOL[st]};border-radius:6px"></i>${st}</span></div>` + dumbbell(st) + `</div>`;
+  h += `<div class="chart"><h2>Home split per pair</h2><p>How the 15 games of each of the 45 pairs are split between the two home teams</p>` +
+       `<div class="lg">${pb.legend}</div>` + pb.svg + `</div>`;
+  h += `<div class="chart wide"><h2>Summary</h2><p>Best value in each row in green</p>${summaryTable()}</div>`;
+  h += `<div class="chart wide"><h2>By team: actual vs ${st}</h2><p>Travel (km), home and away games, Friday–Sunday home games, longest run of games against the same opponent</p>${teamTable(st)}</div>`;
+  h += `</div>`;
+  const el = document.getElementById("actual");
+  el.innerHTML = h;
+  el.querySelectorAll("[data-stage]").forEach(b => b.onclick = () => { cmpStage = b.dataset.stage; renderActual(); });
+}
+renderActual();
+
+</script>
+</body>
+</html>
